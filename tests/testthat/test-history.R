@@ -1,5 +1,5 @@
 test_that("build_tvh reproduces the reviewed start-stop history conventions", {
-  people <- data.frame(
+  subjects <- data.frame(
     id = 1:5,
     time = c(8, 6, 5, 7, 4),
     event = c(1, 0, 1, 0, 1),
@@ -26,7 +26,7 @@ test_that("build_tvh reproduces the reviewed start-stop history conventions", {
   )
 
   history <- build_tvh(
-    people, id, time, event, treatment_time,
+    subjects, id, time, event, treatment_time,
     covariate_history = updates
   )
   observed <- as.data.frame(history)[names(expected)]
@@ -38,7 +38,7 @@ test_that("build_tvh reproduces the reviewed start-stop history conventions", {
   expect_true(all(history$switch_event[history$switch_terminal_tie] == 0L))
 
   shuffled <- build_tvh(
-    people[5:1, ], id, time, event, treatment_time,
+    subjects[5:1, ], id, time, event, treatment_time,
     covariate_history = updates[nrow(updates):1, ]
   )
   shuffled <- as.data.frame(shuffled)[names(expected)]
@@ -47,7 +47,7 @@ test_that("build_tvh reproduces the reviewed start-stop history conventions", {
 })
 
 test_that("build_tvh accepts explicit column strings and a custom update-time name", {
-  people <- data.frame(
+  subjects <- data.frame(
     person = c("a", "b"), followup = c(4, 3), failed = c(1, 0),
     started = c(2, NA), baseline = c(10, 20)
   )
@@ -56,7 +56,7 @@ test_that("build_tvh accepts explicit column strings and a custom update-time na
   )
 
   history <- build_tvh(
-    people, "person", "followup", "failed", "started",
+    subjects, "person", "followup", "failed", "started",
     covariate_history = updates, covariate_times = "measured"
   )
 
@@ -68,9 +68,9 @@ test_that("build_tvh accepts explicit column strings and a custom update-time na
 })
 
 test_that("a treatment initiation at time zero starts treated follow-up", {
-  people <- data.frame(id = 1:2, time = c(2, 3), event = c(0, 1),
+  subjects <- data.frame(id = 1:2, time = c(2, 3), event = c(0, 1),
                        treatment_time = c(0, NA))
-  history <- build_tvh(people, id, time, event, treatment_time)
+  history <- build_tvh(subjects, id, time, event, treatment_time)
 
   expect_equal(history$treatment, c(1L, 0L))
   # A time-zero update sets the initial state but has no (0, 0] event interval.
@@ -78,10 +78,10 @@ test_that("a treatment initiation at time zero starts treated follow-up", {
 })
 
 test_that("a missing initial covariate value stays visible in the history", {
-  people <- data.frame(id = 1L, time = 5, event = 1L,
+  subjects <- data.frame(id = 1L, time = 5, event = 1L,
                        treatment_time = NA_real_)
   updates <- data.frame(id = 1L, time = c(2, 4), z = c(NA_real_, 3))
-  history <- build_tvh(people, id, time, event, treatment_time,
+  history <- build_tvh(subjects, id, time, event, treatment_time,
                        covariate_history = updates)
 
   expect_equal(history$tstart, c(0, 4))
@@ -90,26 +90,26 @@ test_that("a missing initial covariate value stays visible in the history", {
 })
 
 test_that("build_tvh rejects malformed or inconsistent histories", {
-  people <- data.frame(id = 1:2, time = c(4, 3), event = c(0, 1),
+  subjects <- data.frame(id = 1:2, time = c(4, 3), event = c(0, 1),
                        treatment_time = c(2, NA))
   updates <- data.frame(id = c(1, 1), time = c(0, 2), z = c(1, 2))
 
-  expect_error(build_tvh(people[-1, ], id, time, event, treatment_time,
+  expect_error(build_tvh(subjects[-1, ], id, time, event, treatment_time,
                          covariate_history = updates), "ids present in data")
-  expect_error(build_tvh(rbind(people, people[1, ]), id, time, event,
+  expect_error(build_tvh(rbind(subjects, subjects[1, ]), id, time, event,
                          treatment_time), "one nonmissing row per id")
-  bad_time <- people
+  bad_time <- subjects
   bad_time$time[1] <- Inf
   expect_error(build_tvh(bad_time, id, time, event, treatment_time),
                "finite positive")
-  bad_treatment <- people
+  bad_treatment <- subjects
   bad_treatment$treatment_time[1] <- 5
   expect_error(build_tvh(bad_treatment, id, time, event, treatment_time),
                "within \\[0, time\\]")
-  expect_error(build_tvh(people, id, time, event, treatment_time,
+  expect_error(build_tvh(subjects, id, time, event, treatment_time,
                          covariate_history = rbind(updates, updates[1, ])),
                "one covariate record per id and measurement time")
-  expect_error(build_tvh(people, id, time, event, treatment_time,
+  expect_error(build_tvh(subjects, id, time, event, treatment_time,
                          covariate_times = time),
                "only be used with covariate_history")
 })

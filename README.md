@@ -38,6 +38,12 @@ exploratory scripts are part of this package.
 it represents piecewise-constant covariate paths. It does not evaluate smooth
 time functions such as `log(time)` exactly.
 
+The `transplant-workflow` vignette demonstrates the complete data-preparation
+and model-call sequence on simulated data. It is a template for mapping a
+study's observed event, treatment, censoring, covariate, and administrative-end
+definitions to TACT; it does not validate the full SFTM estimator. Read it in
+R with `vignette("transplant-workflow", package = "tact")`.
+
 ## Development commands
 
 With R and the suggested development packages installed:

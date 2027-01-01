@@ -67,7 +67,7 @@ identifier and measurement-time column is treated as a time-varying
 covariate.
 }
 \examples{
-people <- data.frame(
+subjects <- data.frame(
   subject = 1:3,
   followup = c(8, 6, 5),
   failed = c(1, 0, 1),
@@ -79,7 +79,7 @@ updates <- data.frame(
   measured_at = c(0, 5, 0, 2, 0),
   marker = c(1.2, 1.8, 0.9, 1.1, 1.5)
 )
-tvh <- build_tvh(people, subject, followup, failed, treated_at,
+tvh <- build_tvh(subjects, subject, followup, failed, treated_at,
   covariate_history = updates, covariate_times = measured_at)
 head(tvh)
 

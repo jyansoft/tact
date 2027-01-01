@@ -14,7 +14,9 @@ sibling repositories remain read-only and are not runtime dependencies.
 - Name the time-varying history constructor `build_tvh()` (`tvh` means
   time-varying history).
 - Use separate fitted objects for artificial censoring, untreated survival,
-  and profile benefit: `artificial_censor(history, sftm_fit, administrative)`,
+  and profile benefit. The exported package name for the profile-specific
+  conditional residual RMST contrast is `rmst_benefit()`:
+  `artificial_censor(history, sftm_fit, administrative)`,
   `untreated_survival(pseudo, covariates, formula)`, and
   `rmst_benefit(sftm_fit, untreated_fit, profiles, t0, horizon)`.
 - These decisions do not settle the estimator score, augmentation target, or
