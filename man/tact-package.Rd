@@ -48,6 +48,7 @@ Useful links:
 Authors:
 \itemize{
   \item Jun Yan \email{jun.yan@uconn.edu}
+  \item Chiung-Yu Huang
 }
 
 }

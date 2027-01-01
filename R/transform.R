@@ -1,7 +1,7 @@
 #' Transform observed follow-up to untreated time
 #'
 #' Computes the continuous-time SFTM transformation
-#' `U(psi) = integral exp{eta(t) * treatment(t)} dt` over piecewise-constant
+#' `U(psi) = integral exp(eta(t) * treatment(t)) dt` over piecewise-constant
 #' start-stop histories. The interval integral is exact when effect modifiers
 #' and treatment are constant within each interval, as in [build_tvh()].
 #'

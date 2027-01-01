@@ -86,8 +86,8 @@
       stop("Each history must start at zero, be contiguous, have one terminal event, absorb treatment, and have constant eta.",
            call. = FALSE)
     }
-    observed_time[j] <- tail(history$tstop[ix], 1L)
-    observed_event[j] <- tail(history$event[ix], 1L)
+    observed_time[j] <- utils::tail(history$tstop[ix], 1L)
+    observed_event[j] <- utils::tail(history$event[ix], 1L)
     eta_id[j] <- eta[ix[1L]]
   }
   admin_end <- administrative$admin_end[match(ids, administrative$id)]
@@ -116,14 +116,14 @@
   interval_scale <- exp(eta * history[[treatment_column]])
   interval_increment <- (history$tstop - history$tstart) * interval_scale
   interval_id <- match(history$id, ids)
-  cumulative <- ave(interval_increment, interval_id, FUN = cumsum)
+  cumulative <- stats::ave(interval_increment, interval_id, FUN = cumsum)
   transformed_history <- history
   transformed_history$eta <- eta
   transformed_history$u_start <- cumulative - interval_increment
   transformed_history$u_stop <- cumulative
   transformed_history$random_censor <- 0L
   transformed_history$administrative_censor <- 0L
-  last_row <- vapply(index, function(rows) tail(rows, 1L), integer(1))
+  last_row <- vapply(index, function(rows) utils::tail(rows, 1L), integer(1))
   transformed_history$random_censor[last_row] <-
     as.integer(observed_event == 0 & observed_time < admin_end)
   transformed_history$administrative_censor[last_row] <-
@@ -252,7 +252,7 @@
       censoring_model, data = history, id = "id",
       weights = unname(subject_weights[as.character(history$id)])
     )
-    lp <- predict(censor_fit, type = "lp")
+    lp <- stats::predict(censor_fit, type = "lp")
     jumps <- censor_fit$jumps
     history_id <- as.character(history$id)
     outcome_id <- as.character(outcome_data$id)
@@ -378,7 +378,9 @@
 .ac_integral <- function(model, lower, upper, multiplier, landmark_survival) {
   if (upper <= lower) return(0)
   knots <- c(lower, model$times[model$times > lower & model$times < upper], upper)
-  sum(diff(knots) * .ac_step_survival(model, head(knots, -1L), multiplier)) /
+  sum(diff(knots) * .ac_step_survival(
+    model, utils::head(knots, -1L), multiplier
+  )) /
     landmark_survival
 }
 
@@ -449,7 +451,7 @@
       path <- effect_path[effect_path$id == profiles$id[j], needed, drop = FALSE]
       path <- path[order(path$tstart, path$tstop), , drop = FALSE]
       if (!nrow(path) || path$tstart[1L] != t0 ||
-          tail(path$tstop, 1L) != t0 + tau ||
+          utils::tail(path$tstop, 1L) != t0 + tau ||
           any(path$tstop <= path$tstart) ||
           (nrow(path) > 1L &&
            any(path$tstart[-1L] != path$tstop[-nrow(path)]))) {

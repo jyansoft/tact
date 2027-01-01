@@ -29,3 +29,8 @@
 #'
 #' @keywords internal
 "_PACKAGE"
+
+utils::globalVariables(c(
+  ".tvh_event_status", ".tvh_switch_event", ".tvh_switch_value",
+  ".tvh_time", "case_weight", "tdc"
+))

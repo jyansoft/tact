@@ -250,7 +250,7 @@ predict.tvcoxph <- function(object, newdata = NULL,
   if (length(times) != length(ids) || any(times < entry | times > terminal)) {
     stop("Supply one time per subject within their observed history.", call. = FALSE)
   }
-  cumulative <- setNames(numeric(length(ids)), ids)
+  cumulative <- stats::setNames(numeric(length(ids)), ids)
   for (i in seq_along(ids)) {
     use <- if (side == "left") object$jumps$time < times[i] else
       object$jumps$time <= times[i]

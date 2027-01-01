@@ -1,14 +1,17 @@
 Package: tact
 Title: Time-Varying Structural Failure-Time Models
 Version: 0.0.0.9000
-Authors@R: person(given = "Jun", family = "Yan", role = c("aut", "cre"),
-    email = "jun.yan@uconn.edu")
+Authors@R: c(
+    person(given = "Jun", family = "Yan", role = c("aut", "cre"),
+        email = "jun.yan@uconn.edu"),
+    person(given = "Chiung-Yu", family = "Huang", role = "aut")
+    )
 Description: Provides a reusable framework for continuous-time structural
     failure-time models with treatment initiation and time-varying histories.
     The core estimator and transplant-specific estimands are under development.
     Full-estimator validation is incomplete; see the package documentation for
     unresolved score, augmentation, and root-selection questions.
-License: GPL-3
+License: GPL-3 + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports:
