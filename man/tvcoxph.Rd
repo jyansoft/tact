@@ -4,7 +4,7 @@
 \alias{tvcoxph}
 \title{Fit a Cox model to a supplied time-varying covariate history}
 \usage{
-tvcoxph(formula, data, id = "id", ties = "breslow")
+tvcoxph(formula, data, id = "id", ties = "breslow", weights = NULL)
 }
 \arguments{
 \item{formula}{A survival::Surv(start, stop, event) formula with three
@@ -18,6 +18,8 @@ beginning at that boundary. Missing model values fail.}
 \item{id}{Name of the subject identifier column.}
 
 \item{ties}{Currently only "breslow", as required by the SFTM score.}
+
+\item{weights}{Optional positive finite case weights, one per input row.}
 }
 \value{
 A tvcoxph object with the coxph fit, uncentered baseline hazard

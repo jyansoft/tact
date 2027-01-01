@@ -72,6 +72,7 @@
 #'   beginning at that boundary. Missing model values fail.
 #' @param id Name of the subject identifier column.
 #' @param ties Currently only "breslow", as required by the SFTM score.
+#' @param weights Optional positive finite case weights, one per input row.
 #'
 #' @return A tvcoxph object with the coxph fit, uncentered baseline hazard
 #'   increments in jumps, and history metadata. Baseline hazards are obtained
@@ -95,7 +96,8 @@
 #' predict(fit, type = "survival", side = "left")
 #'
 #' @export
-tvcoxph <- function(formula, data, id = "id", ties = "breslow") {
+tvcoxph <- function(formula, data, id = "id", ties = "breslow",
+                    weights = NULL) {
   if (!requireNamespace("survival", quietly = TRUE)) {
     stop("Package 'survival' is required.", call. = FALSE)
   }
@@ -127,6 +129,12 @@ tvcoxph <- function(formula, data, id = "id", ties = "breslow") {
   if (!identical(ties, "breslow")) {
     stop("tvcoxph currently requires Breslow ties.", call. = FALSE)
   }
+  if (!is.null(weights) &&
+      (!is.numeric(weights) || length(weights) != nrow(data) ||
+       any(!is.finite(weights) | weights <= 0))) {
+    stop("weights must be NULL or one positive finite value per input row.",
+         call. = FALSE)
+  }
   event <- data[[columns[3L]]]
   if (!(is.numeric(event) || is.logical(event)) || anyNA(event) ||
       any(!event %in% c(0, 1))) {
@@ -140,10 +148,13 @@ tvcoxph <- function(formula, data, id = "id", ties = "breslow") {
   formula_environment <- new.env(parent = environment(formula))
   formula_environment$Surv <- survival::Surv
   environment(formula) <- formula_environment
-  fit <- survival::coxph(formula, data = data, ties = ties, x = TRUE,
-                         y = TRUE, model = TRUE, singular.ok = FALSE,
-                         na.action = stats::na.fail,
-                         control = survival::coxph.control(timefix = FALSE))
+  fit_args <- list(
+    formula = formula, data = data, ties = ties, x = TRUE, y = TRUE,
+    model = TRUE, singular.ok = FALSE, na.action = stats::na.fail,
+    control = survival::coxph.control(timefix = FALSE)
+  )
+  if (!is.null(weights)) fit_args$weights <- weights
+  fit <- do.call(survival::coxph, fit_args)
   if (!identical(attr(fit$y, "type"), "counting")) {
     stop("A counting-process survival response is required.", call. = FALSE)
   }
@@ -166,7 +177,8 @@ tvcoxph <- function(formula, data, id = "id", ties = "breslow") {
     index = history$index, intervals = history$data, data = data,
     id_column = id, start_column = columns[1L], stop_column = columns[2L],
     event_column = columns[3L], event_rows = event_rows,
-    event_times = event_times, terminal = terminal, ties = ties
+    event_times = event_times, terminal = terminal, ties = ties,
+    weights = weights
   ), class = "tvcoxph")
 }
 

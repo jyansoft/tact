@@ -30,8 +30,9 @@
 #'
 #' Uses the lower envelope of transformed administrative censoring times for
 #' absorbing treatment initiation with an effect that is constant within each
-#' person. Administrative end must be known for failures as well as censored
-#' subjects. Earlier loss to follow-up requires a separate censoring method.
+#' person. Early random loss to follow-up is retained as a censoring endpoint;
+#' it is not replaced by the administrative end. The returned history retains
+#' interval-level transformed times for full-history IPCW estimation.
 #'
 #' @param history Sorted start-stop history with id, tstart, tstop, event, and
 #'   binary treatment. Effect modifiers may be present, but must be constant
@@ -40,7 +41,9 @@
 #' @param administrative One row per subject with id and admin_end columns.
 #' @param treatment_column Binary treatment column name.
 #' @return One row per subject with pseudo_time and pseudo_event, plus audit
-#'   columns including the artificial censoring time.
+#'   columns including random-censoring and artificial-censoring indicators.
+#'   The `transformed_history` attribute stores the interval-level transformed
+#'   history used by [untreated_survival()].
 #' @keywords internal
 .make_artificial_censored_outcomes <- function(history, psi, administrative,
                                                treatment_column = "treatment") {
@@ -91,10 +94,6 @@
   if (any(observed_time > admin_end)) {
     stop("Observed follow-up exceeds admin_end.", call. = FALSE)
   }
-  if (any(observed_event == 0 & observed_time < admin_end)) {
-    stop("Early loss to follow-up needs a separate censoring adjustment; it cannot be assigned the administrative artificial censoring time.",
-         call. = FALSE)
-  }
   # An observed failure at admin_end retains the recorded failure status.
   # Equality with the lower envelope is still artificially censored below.
   censor_time <- admin_end * exp(pmin(eta_id, 0))
@@ -103,14 +102,209 @@
   }
   U <- transformed$U_psi[match(as.character(ids), transformed$id)]
   if (anyNA(U)) stop("Transformed outcomes could not be aligned by id.", call. = FALSE)
-  pseudo_time <- ifelse(observed_event == 1, pmin(U, censor_time), censor_time)
+  pseudo_time <- pmin(U, censor_time)
   pseudo_event <- as.integer(observed_event == 1 & U < censor_time)
-  data.frame(id = ids, observed_time, observed_event, admin_end,
+  result <- data.frame(id = ids, observed_time, observed_event, admin_end,
              eta = eta_id, artificial_censor_time = censor_time,
-             transformed_failure_time = ifelse(observed_event == 1, U, NA_real_),
+             transformed_observed_time = U,
              pseudo_time, pseudo_event,
-             artificial_censored = as.integer(observed_event == 1 & U >= censor_time),
+             random_censored = as.integer(observed_event == 0 & observed_time < admin_end),
+             administratively_censored = as.integer(observed_event == 0 & observed_time >= admin_end),
+             artificial_censored = as.integer(U >= censor_time),
              row.names = NULL)
+
+  interval_scale <- exp(eta * history[[treatment_column]])
+  interval_increment <- (history$tstop - history$tstart) * interval_scale
+  interval_id <- match(history$id, ids)
+  cumulative <- ave(interval_increment, interval_id, FUN = cumsum)
+  transformed_history <- history
+  transformed_history$eta <- eta
+  transformed_history$u_start <- cumulative - interval_increment
+  transformed_history$u_stop <- cumulative
+  transformed_history$random_censor <- 0L
+  transformed_history$administrative_censor <- 0L
+  last_row <- vapply(index, function(rows) tail(rows, 1L), integer(1))
+  transformed_history$random_censor[last_row] <-
+    as.integer(observed_event == 0 & observed_time < admin_end)
+  transformed_history$administrative_censor[last_row] <-
+    as.integer(observed_event == 0 & observed_time >= admin_end)
+  attr(result, "transformed_history") <- transformed_history
+  result
+}
+
+.fit_landmark_untreated_survival <- function(pseudo, formula,
+                                             censoring_model,
+                                             landmark, subject_weights,
+                                             covariates = NULL) {
+  history <- attr(pseudo, "transformed_history")
+  if (is.null(history) || !is.data.frame(history)) {
+    stop("pseudo lacks the interval-level transformed history from artificial_censor().",
+         call. = FALSE)
+  }
+  if (!is.numeric(landmark) || length(landmark) != 1L ||
+      !is.finite(landmark) || landmark < 0) {
+    stop("landmark must be one finite nonnegative time.", call. = FALSE)
+  }
+  if (!inherits(formula, "formula") || length(formula) != 3L ||
+      (!is.null(censoring_model) &&
+       (!inherits(censoring_model, "formula") || length(censoring_model) != 3L))) {
+    stop("formula and censoring_model must be counting-process Cox formulas.",
+         call. = FALSE)
+  }
+  if (any(!history$random_censor %in% 0:1)) {
+    stop("The transformed history has invalid random-censoring indicators.",
+         call. = FALSE)
+  }
+
+  ids <- unique(history$id)
+  if (is.null(subject_weights)) {
+    subject_weights <- stats::setNames(rep(1, length(ids)), as.character(ids))
+  }
+  if (!is.numeric(subject_weights) || is.null(names(subject_weights)) ||
+      anyDuplicated(names(subject_weights)) ||
+      !setequal(names(subject_weights), as.character(ids)) ||
+      any(!is.finite(subject_weights) | subject_weights <= 0)) {
+    stop("subject_weights must be positive finite weights named by subject ID.",
+         call. = FALSE)
+  }
+
+  at_landmark <- which(history$tstart <= landmark & history$tstop > landmark)
+  if (!length(at_landmark)) {
+    stop("No subjects are under observation at the landmark.", call. = FALSE)
+  }
+  eligible <- at_landmark[history$treatment[at_landmark] == 0]
+  eligible_ids <- history$id[eligible]
+  if (!length(eligible_ids)) {
+    stop("No untreated subjects remain at the landmark.", call. = FALSE)
+  }
+
+  pseudo_index <- match(as.character(eligible_ids), as.character(pseudo$id))
+  if (anyNA(pseudo_index)) stop("Pseudo-outcomes could not be aligned by id.",
+                                call. = FALSE)
+  artificial_end <- pseudo$artificial_censor_time[pseudo_index]
+  outcome_rows <- vector("list", length(eligible_ids))
+  for (j in seq_along(eligible_ids)) {
+    id <- eligible_ids[j]
+    first <- eligible[j]
+    scale0 <- exp(history$eta[first] * history$treatment[first])
+    u0 <- history$u_start[first] + (landmark - history$tstart[first]) * scale0
+    cap <- artificial_end[j] - u0
+    if (!is.finite(cap) || cap <= 0) next
+    rows <- which(history$id == id & history$tstop > landmark)
+    pieces <- vector("list", length(rows))
+    n_piece <- 0L
+    for (k in seq_along(rows)) {
+      row <- rows[k]
+      original_start <- max(history$tstart[row], landmark)
+      scale <- exp(history$eta[row] * history$treatment[row])
+      u_start <- history$u_start[row] +
+        (original_start - history$tstart[row]) * scale - u0
+      u_stop <- history$u_stop[row] - u0
+      if (u_start >= cap) break
+      truncated_stop <- min(u_stop, cap)
+      if (truncated_stop <= u_start) next
+      event <- as.integer(history$event[row] == 1L && u_stop < cap)
+      n_piece <- n_piece + 1L
+      piece <- history[row, , drop = FALSE]
+      piece$u_start <- u_start
+      piece$u_stop <- truncated_stop
+      piece$pseudo_event <- event
+      piece$ipcw_time <- original_start
+      pieces[[n_piece]] <- piece
+      if (event == 1L || truncated_stop < u_stop) break
+      if (history$random_censor[row] == 1L ||
+          history$administrative_censor[row] == 1L) break
+    }
+    if (n_piece) outcome_rows[[j]] <- do.call(rbind, pieces[seq_len(n_piece)])
+  }
+  outcome_data <- do.call(rbind, outcome_rows[!vapply(outcome_rows, is.null, logical(1))])
+  if (is.null(outcome_data) || !nrow(outcome_data) ||
+      !any(outcome_data$pseudo_event == 1L)) {
+    stop("No transformed failures are available after artificial censoring.",
+         call. = FALSE)
+  }
+  if (!is.null(covariates)) {
+    if (!is.data.frame(covariates) || !"id" %in% names(covariates) ||
+        anyNA(covariates$id) || anyDuplicated(covariates$id) ||
+        length(setdiff(unique(outcome_data$id), covariates$id))) {
+      stop("covariates must have one row per subject and include every landmark risk-set id.",
+           call. = FALSE)
+    }
+    add <- setdiff(names(covariates), "id")
+    if (any(add %in% names(outcome_data))) {
+      stop("covariates cannot overwrite columns in the transformed history.",
+           call. = FALSE)
+    }
+    outcome_data <- cbind(
+      outcome_data,
+      covariates[match(outcome_data$id, covariates$id), add, drop = FALSE]
+    )
+  }
+
+  censor_fit <- NULL
+  ipcw <- rep(1, nrow(outcome_data))
+  if (any(history$random_censor == 1L)) {
+    if (is.null(censoring_model)) {
+      stop("Random loss to follow-up requires a full-history censoring_model.",
+           call. = FALSE)
+    }
+    censor_fit <- tvcoxph(
+      censoring_model, data = history, id = "id",
+      weights = unname(subject_weights[as.character(history$id)])
+    )
+    lp <- predict(censor_fit, type = "lp")
+    jumps <- censor_fit$jumps
+    history_id <- as.character(history$id)
+    outcome_id <- as.character(outcome_data$id)
+    for (i in seq_len(nrow(outcome_data))) {
+      times <- jumps$time[jumps$time < outcome_data$ipcw_time[i]]
+      if (!length(times)) next
+      dH <- jumps$dH0[jumps$time < outcome_data$ipcw_time[i]]
+      row_lp <- numeric(length(times))
+      for (k in seq_along(times)) {
+        active <- which(history_id == outcome_id[i] &
+                          history$tstart < times[k] &
+                          history$tstop >= times[k])
+        if (length(active) != 1L) {
+          stop("Could not identify the full-history covariate row for an IPCW jump.",
+               call. = FALSE)
+        }
+        row_lp[k] <- lp[active]
+      }
+      ipcw[i] <- exp(sum(dH * exp(row_lp)))
+      if (!is.finite(ipcw[i])) stop("Full-history IPCW overflowed.", call. = FALSE)
+    }
+  }
+  outcome_data$case_weight <- ipcw *
+    unname(subject_weights[as.character(outcome_data$id)])
+  if (any(!is.finite(outcome_data$case_weight) | outcome_data$case_weight <= 0)) {
+    stop("Landmark case weights must be finite and positive.", call. = FALSE)
+  }
+
+  fit <- survival::coxph(
+    formula, data = outcome_data, weights = case_weight, ties = "breslow",
+    singular.ok = FALSE, robust = FALSE, x = TRUE, y = TRUE, model = TRUE,
+    na.action = stats::na.fail,
+    control = survival::coxph.control(timefix = FALSE)
+  )
+  if (anyNA(stats::coef(fit))) {
+    stop("Landmark untreated Cox model has unidentified coefficients.",
+         call. = FALSE)
+  }
+  baseline <- survival::basehaz(fit, centered = FALSE)
+  event_times <- outcome_data$u_stop[outcome_data$pseudo_event == 1L]
+  max_event <- max(event_times)
+  if (!nrow(baseline) || !is.finite(max_event)) {
+    stop("Landmark Cox model has no transformed failure support.", call. = FALSE)
+  }
+  covariates <- if (length(formula[[3L]])) all.vars(formula[[3L]]) else character()
+  structure(list(
+    kind = "cox", fit = fit, times = baseline$time,
+    step = baseline$hazard, covariate_names = covariates,
+    max_followup = max_event, landmark = landmark,
+    censoring_fit = censor_fit, outcome_data = outcome_data,
+    validation_status = "not validated"
+  ), class = c("untreated_survival", "sftm_untreated_survival"))
 }
 
 #' Fit a no-treatment survival curve to artificial-censoring outcomes
@@ -288,14 +482,17 @@
 #' Applies the fitted SFTM time transformation and the administrative-censoring
 #' lower-envelope rule used for absorbing treatment initiation. This workflow
 #' currently requires the fitted effect value to be constant within each
-#' person's observed history and requires administrative follow-up ends for all
-#' subjects. Early loss to follow-up needs a separate censoring adjustment.
+#' person's observed history and administrative follow-up ends for all
+#' subjects. Early random loss is retained as its own censoring endpoint and
+#' can be adjusted by a full-history model in [untreated_survival()].
 #'
 #' @param history A `build_tvh()` history used with [sftm()].
 #' @param sftm_fit A numerically converged [sftm()] result.
 #' @param administrative A data frame with one row per subject and columns
 #'   `id` and `admin_end`, the administrative follow-up end.
-#' @return One row per subject with pseudo-time and pseudo-event fields used by
+#' @return One row per subject with pseudo-time, pseudo-event, random-censoring,
+#'   and artificial-censoring fields. The `transformed_history` attribute
+#'   contains the interval-level transformed history used by
 #'   [untreated_survival()].
 #' @seealso [untreated_survival()], [rmst_benefit()]
 #' @examples
@@ -323,17 +520,26 @@ artificial_censor <- function(history, sftm_fit, administrative) {
 
 #' Estimate untreated event-time survival from artificial-censoring outcomes
 #'
-#' Fits a Kaplan-Meier curve for `~ 1`, or a baseline-covariate Cox model for a
-#' formula with predictors. This model describes untreated event time on the
-#' pseudo-outcome scale; it is separate from the time-varying nuisance Cox
-#' models in [sftm()].
+#' Fits a Kaplan-Meier curve for a one-row-per-subject pseudo-outcome, or a
+#' landmark Cox model on transformed start-stop histories. The landmark model
+#' can estimate random-censoring survival from the complete original history
+#' and use the resulting IPCW in the transformed-time outcome Cox model.
 #'
 #' @param pseudo Output from [artificial_censor()].
 #' @param covariates Optional one-row-per-subject data frame containing `id`
-#'   and the variables referenced by `formula`.
-#' @param formula A one-sided formula for baseline predictors. The default
-#'   `~ 1` fits Kaplan-Meier; other formulas fit a Cox proportional hazards
-#'   model. Time-varying covariates are not supported in this downstream model.
+#'   and baseline or landmark-specific predictors. In the transformed-interval
+#'   model, these columns are copied onto each subject's risk intervals.
+#' @param formula A one-sided formula for a baseline model, or a counting-
+#'   process formula such as
+#'   `survival::Surv(u_start, u_stop, pseudo_event) ~ x + landmark_marker` for
+#'   a transformed-time landmark Cox model.
+#' @param censoring_model Optional full-history counting-process formula for
+#'   random loss, such as
+#'   `survival::Surv(tstart, tstop, random_censor) ~ x + treatment`. It must
+#'   model random censoring only; administrative censoring is not an event.
+#' @param landmark Original follow-up time for the transformed-time landmark
+#'   Cox model.
+#' @param subject_weights Optional positive finite weights named by subject ID.
 #' @return An `untreated_survival` object containing the fitted survival model,
 #'   model support, and formula metadata.
 #' @seealso [artificial_censor()], [rmst_benefit()]
@@ -343,10 +549,40 @@ artificial_censor <- function(history, sftm_fit, administrative) {
 #'   pseudo_event = c(1, 0, 1, 0)
 #' )
 #' untreated_survival(pseudo)
+#' \dontrun{
+#' untreated <- untreated_survival(
+#'   pseudo, covariates = landmark_covariates,
+#'   formula = survival::Surv(u_start, u_stop, pseudo_event) ~ age + marker,
+#'   censoring_model = survival::Surv(tstart, tstop, random_censor) ~
+#'     age + marker + treatment,
+#'   landmark = 2
+#' )
+#' }
 #' @export
-untreated_survival <- function(pseudo, covariates = NULL, formula = ~ 1) {
+untreated_survival <- function(pseudo, covariates = NULL, formula = ~ 1,
+                               censoring_model = NULL, landmark = 0,
+                               subject_weights = NULL) {
+  if (is.data.frame(pseudo) && "random_censored" %in% names(pseudo) &&
+      any(pseudo$random_censored == 1L) && is.null(censoring_model)) {
+    stop("Random loss to follow-up requires a full-history censoring_model.",
+         call. = FALSE)
+  }
+  if (inherits(formula, "formula") && length(formula) == 3L) {
+    if (is.null(attr(pseudo, "transformed_history"))) {
+      stop("A counting-process formula requires output from artificial_censor().",
+           call. = FALSE)
+    }
+    return(.fit_landmark_untreated_survival(
+      pseudo, formula, censoring_model, landmark, subject_weights, covariates
+    ))
+  }
+  if (!is.null(censoring_model)) {
+    stop("censoring_model requires a transformed-time counting-process formula.",
+         call. = FALSE)
+  }
   if (!inherits(formula, "formula") || length(formula) != 2L) {
-    stop("formula must be a one-sided formula.", call. = FALSE)
+    stop("formula must be one-sided or a counting-process Cox formula.",
+         call. = FALSE)
   }
   if (length(attr(stats::terms(formula), "term.labels")) == 0L) {
     result <- .fit_untreated_survival(pseudo)
@@ -395,7 +631,8 @@ untreated_survival <- function(pseudo, covariates = NULL, formula = ~ 1) {
 #' @param profiles One row per target profile with unique `id`, baseline
 #'   variables required by the saved formulas, and optional per-row `t0`.
 #' @param t0 Nonnegative landmark time, either a single number or one value per
-#'   profile.
+#'   profile. For a landmark Cox fit from [untreated_survival()], it must equal
+#'   the landmark used to fit that model.
 #' @param horizon Positive residual follow-up horizon.
 #' @return A data frame with untreated and treated conditional residual RMST,
 #'   their difference, and `validation_status`. The estimator status remains
@@ -425,6 +662,11 @@ rmst_benefit <- function(sftm_fit, untreated_fit, profiles, t0, horizon) {
     stop("t0 must be a nonnegative finite scalar or one value per profile.",
          call. = FALSE)
   }
+  landmark_fit <- !is.null(untreated_fit$landmark)
+  if (landmark_fit && any(t0 != untreated_fit$landmark)) {
+    stop("t0 must match the landmark used to fit untreated_fit.",
+         call. = FALSE)
+  }
   effect_design <- .sftm_newdata_design(
     sftm_fit$effect_terms, sftm_fit$effect_xlevels,
     sftm_fit$effect_contrasts, profiles, "effect"
@@ -435,9 +677,9 @@ rmst_benefit <- function(sftm_fit, untreated_fit, profiles, t0, horizon) {
                                    drop = FALSE]
   }
   profiles$eta <- drop(effect_design %*% psi)
-  profiles$t0 <- t0
+  profiles$t0 <- if (landmark_fit) 0 else t0
 
-  if (untreated_fit$kind == "cox") {
+  if (untreated_fit$kind == "cox" && !landmark_fit) {
     untreated_design <- .sftm_newdata_design(
       untreated_fit$terms, untreated_fit$xlevels, untreated_fit$contrasts,
       profiles, "untreated"
@@ -457,6 +699,7 @@ rmst_benefit <- function(sftm_fit, untreated_fit, profiles, t0, horizon) {
   result <- .predict_residual_benefit(
     untreated_fit, profiles, tau = horizon
   )
+  result$t0 <- t0
   result$eta <- profiles$eta
   result$validation_status <- "not validated"
   result

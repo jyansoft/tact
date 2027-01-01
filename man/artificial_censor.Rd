@@ -15,15 +15,18 @@ artificial_censor(history, sftm_fit, administrative)
 `id` and `admin_end`, the administrative follow-up end.}
 }
 \value{
-One row per subject with pseudo-time and pseudo-event fields used by
+One row per subject with pseudo-time, pseudo-event, random-censoring,
+  and artificial-censoring fields. The `transformed_history` attribute
+  contains the interval-level transformed history used by
   [untreated_survival()].
 }
 \description{
 Applies the fitted SFTM time transformation and the administrative-censoring
 lower-envelope rule used for absorbing treatment initiation. This workflow
 currently requires the fitted effect value to be constant within each
-person's observed history and requires administrative follow-up ends for all
-subjects. Early loss to follow-up needs a separate censoring adjustment.
+person's observed history and administrative follow-up ends for all
+subjects. Early random loss is retained as its own censoring endpoint and
+can be adjusted by a full-history model in [untreated_survival()].
 }
 \examples{
 \dontrun{

@@ -15,8 +15,12 @@ current estimator implementation and records numerical convergence separately
 from validation status; the full estimator remains unvalidated. The
 transplant workflow is exposed as `artificial_censor()`,
 `untreated_survival()`, and `rmst_benefit()`. The latter accepts separate SFTM
-and untreated-survival fits. The transplant contrast is defined for a profile
-and is not an individual counterfactual benefit.
+and untreated-survival fits. Early random loss can remain a censoring endpoint;
+`untreated_survival()` can estimate full-history censoring IPCW for a
+transformed-time landmark Cox fit, with administrative censoring treated as a
+separate mechanism. IPCW integrates time-varying censoring hazards over the
+observed covariate path. The transplant contrast is defined for a profile and
+is not an individual counterfactual benefit.
 
 The continuous-time score framework is based on Yang, Pieper, and Cools
 (2020). The vector-valued/time-varying effect-modifier extension and separate

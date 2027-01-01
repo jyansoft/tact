@@ -15,7 +15,8 @@ rmst_benefit(sftm_fit, untreated_fit, profiles, t0, horizon)
 variables required by the saved formulas, and optional per-row `t0`.}
 
 \item{t0}{Nonnegative landmark time, either a single number or one value per
-profile.}
+profile. For a landmark Cox fit from [untreated_survival()], it must equal
+the landmark used to fit that model.}
 
 \item{horizon}{Positive residual follow-up horizon.}
 }

@@ -24,12 +24,15 @@ within a person for this artificial-censoring construction.}
 }
 \value{
 One row per subject with pseudo_time and pseudo_event, plus audit
-  columns including the artificial censoring time.
+  columns including random-censoring and artificial-censoring indicators.
+  The `transformed_history` attribute stores the interval-level transformed
+  history used by [untreated_survival()].
 }
 \description{
 Uses the lower envelope of transformed administrative censoring times for
 absorbing treatment initiation with an effect that is constant within each
-person. Administrative end must be known for failures as well as censored
-subjects. Earlier loss to follow-up requires a separate censoring method.
+person. Early random loss to follow-up is retained as a censoring endpoint;
+it is not replaced by the administrative end. The returned history retains
+interval-level transformed times for full-history IPCW estimation.
 }
 \keyword{internal}

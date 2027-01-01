@@ -4,27 +4,46 @@
 \alias{untreated_survival}
 \title{Estimate untreated event-time survival from artificial-censoring outcomes}
 \usage{
-untreated_survival(pseudo, covariates = NULL, formula = ~1)
+untreated_survival(
+  pseudo,
+  covariates = NULL,
+  formula = ~1,
+  censoring_model = NULL,
+  landmark = 0,
+  subject_weights = NULL
+)
 }
 \arguments{
 \item{pseudo}{Output from [artificial_censor()].}
 
 \item{covariates}{Optional one-row-per-subject data frame containing `id`
-and the variables referenced by `formula`.}
+and baseline or landmark-specific predictors. In the transformed-interval
+model, these columns are copied onto each subject's risk intervals.}
 
-\item{formula}{A one-sided formula for baseline predictors. The default
-`~ 1` fits Kaplan-Meier; other formulas fit a Cox proportional hazards
-model. Time-varying covariates are not supported in this downstream model.}
+\item{formula}{A one-sided formula for a baseline model, or a counting-
+process formula such as
+`survival::Surv(u_start, u_stop, pseudo_event) ~ x + landmark_marker` for
+a transformed-time landmark Cox model.}
+
+\item{censoring_model}{Optional full-history counting-process formula for
+random loss, such as
+`survival::Surv(tstart, tstop, random_censor) ~ x + treatment`. It must
+model random censoring only; administrative censoring is not an event.}
+
+\item{landmark}{Original follow-up time for the transformed-time landmark
+Cox model.}
+
+\item{subject_weights}{Optional positive finite weights named by subject ID.}
 }
 \value{
 An `untreated_survival` object containing the fitted survival model,
   model support, and formula metadata.
 }
 \description{
-Fits a Kaplan-Meier curve for `~ 1`, or a baseline-covariate Cox model for a
-formula with predictors. This model describes untreated event time on the
-pseudo-outcome scale; it is separate from the time-varying nuisance Cox
-models in [sftm()].
+Fits a Kaplan-Meier curve for a one-row-per-subject pseudo-outcome, or a
+landmark Cox model on transformed start-stop histories. The landmark model
+can estimate random-censoring survival from the complete original history
+and use the resulting IPCW in the transformed-time outcome Cox model.
 }
 \examples{
 pseudo <- data.frame(
@@ -32,6 +51,15 @@ pseudo <- data.frame(
   pseudo_event = c(1, 0, 1, 0)
 )
 untreated_survival(pseudo)
+\dontrun{
+untreated <- untreated_survival(
+  pseudo, covariates = landmark_covariates,
+  formula = survival::Surv(u_start, u_stop, pseudo_event) ~ age + marker,
+  censoring_model = survival::Surv(tstart, tstop, random_censor) ~
+    age + marker + treatment,
+  landmark = 2
+)
+}
 }
 \seealso{
 [artificial_censor()], [rmst_benefit()]
