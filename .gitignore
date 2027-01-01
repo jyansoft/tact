@@ -1,4 +1,21 @@
+# R session state
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Package build and check outputs
 *.tar.gz
 *.Rcheck/
-.Rhistory
-.Rproj.user/
+*.Rout
+*.Rout.save
+Rplots.pdf
+
+# Keep package source artifacts required for GitHub installs tracked,
+# including roxygen-generated NAMESPACE and man/*.Rd files.
+
+# Generated review copy; SOURCE_MAP.md is the maintained source
+SOURCE_MAP.html
+
+# macOS metadata
+.DS_Store

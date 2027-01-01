@@ -11,10 +11,17 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-The reusable method core is under development. Its planned scope is the
-continuous-time structural failure-time score framework of Yang, Pieper, and
-Cools (2020), with project extensions for vector-valued effects, time-varying
-effect modifiers, and separate time-varying nuisance Cox models.
+The reusable method core is under development. `build_tvh()` constructs
+start-stop histories from subject-level data and long covariate update tables.
+`tvcoxph()` fits counting-process Cox nuisance models by wrapping
+`survival::coxph()` and uses `survival::basehaz()` for baseline hazard
+increments. The internal structural time transform is exact for piecewise-
+constant treatment and effect-modifier histories.
+
+The planned estimator follows the continuous-time structural failure-time
+score framework of Yang, Pieper, and Cools (2020), with project extensions for
+vector-valued effects, time-varying effect modifiers, and separate
+time-varying nuisance Cox models.
 
 The score and augmentation target, root existence and selection behavior, and
 identification checks for time-varying effect modifiers remain under review.
