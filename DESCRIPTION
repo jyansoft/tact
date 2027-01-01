@@ -1,0 +1,25 @@
+Package: tact
+Title: Time-Varying Structural Failure-Time Models
+Version: 0.0.0.9000
+Authors@R: person(given = "Jun", family = "Yan", role = c("aut", "cre"),
+    email = "jun.yan@uconn.edu")
+Description: Provides a reusable framework for continuous-time structural
+    failure-time models with treatment initiation and time-varying histories.
+    The core estimator and transplant-specific estimands are under development.
+    Full-estimator validation is incomplete; see the package documentation for
+    unresolved score, augmentation, and root-selection questions.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    survival
+Suggests:
+    knitr,
+    rmarkdown,
+    roxygen2,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2
+URL: https://github.com/jyansoft/tact
+BugReports: https://github.com/jyansoft/tact/issues

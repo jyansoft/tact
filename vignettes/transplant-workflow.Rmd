@@ -1,0 +1,18 @@
+---
+title: "Transplant application layer"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Transplant application layer}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+Transplant-specific decision-time estimands and workflows are planned as a
+separate layer over the reusable SFTM core. The profile-level function
+`profile_rmst_benefit(fit, profiles, t0, horizon)` is intended to represent a
+conditional residual restricted mean survival time contrast at landmark `t0`
+and follow-up limit `horizon`.
+
+The application layer is not implemented. Listing clocks, eligibility and
+initiation rules, profile construction, and registry data handling remain
+application choices and are not package runtime dependencies.

@@ -1,0 +1,22 @@
+---
+title: "Method core"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Method core}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+The reusable method core is under development. Its planned scope is the
+continuous-time structural failure-time score framework of Yang, Pieper, and
+Cools (2020), with project extensions for vector-valued effects, time-varying
+effect modifiers, and separate time-varying nuisance Cox models.
+
+The score and augmentation target, root existence and selection behavior, and
+identification checks for time-varying effect modifiers remain under review.
+The full estimator is not validated, so this vignette does not demonstrate
+estimator results.
