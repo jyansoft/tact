@@ -1,8 +1,8 @@
-# tact source map and proposed API
+# tact source map and package API
 
-Status: source review for discussion. This document is the only change from
-the initial tact workspace inspection; it contains no estimator implementation
-and copies no source code, data, simulation output, or manuscript material.
+Status: reviewed source map for the tact package. The package adapts the
+owner-authored sibling implementation with the owner's authorization; the
+sibling repositories remain read-only and are not runtime dependencies.
 
 ## Agreed package and API decisions
 
@@ -13,9 +13,10 @@ and copies no source code, data, simulation output, or manuscript material.
 - Name the core estimator `sftm()`; omit a `fit_` prefix.
 - Name the time-varying history constructor `build_tvh()` (`tvh` means
   time-varying history).
-- Name the profile-specific conditional residual RMST contrast
-  `profile_rmst_benefit(fit, profiles, t0, horizon)`. Use `t0` for the
-  evaluation landmark and `horizon` for the follow-up limit.
+- Use separate fitted objects for artificial censoring, untreated survival,
+  and profile benefit: `artificial_censor(history, sftm_fit, administrative)`,
+  `untreated_survival(pseudo, covariates, formula)`, and
+  `rmst_benefit(sftm_fit, untreated_fit, profiles, t0, horizon)`.
 - These decisions do not settle the estimator score, augmentation target, or
   root-selection policy. The full estimator remains unvalidated until those
   statistical and numerical questions are resolved.
@@ -79,8 +80,10 @@ models”).
   depend on `survival` rather than copying its internals.
 - Re-derive and independently reimplement public behavior from
   `sftm_transform.R`, `data_interface.R`, `sftm_general_estimator.R`, and
-  `artificial_censor_rmst.R` inside tact. These files have no repository-level
-  license notice, so the current review does not authorize literal code reuse.
+  `artificial_censor_rmst.R` inside tact. On 2027-01-01, the repository owner
+  confirmed ownership of both sibling repositories and authorized TACT to
+  reuse their code. Preserve provenance, focused tests, and the validation
+  caveats below when packaging or adapting those components.
 - Treat `yang2020_estimator.R` as a scalar/special-case cross-check, not the
   general engine. Keep `bootstrap.R` out of the minimum estimator API until
   root policy and failed replicate handling are specified.
@@ -133,10 +136,11 @@ modifiers additionally need direct score/Jacobian identification checks.
 ## 4. Licensing and citation
 
 - Neither sibling repository exposes a package `DESCRIPTION` or repository
-  `LICENSE` / `COPYING` file in the inspected project roots. The candidate R
-  files also contain no clear reuse license. Treat them as source material for
-  requirements and independent reimplementation; obtain/record permission or
-  an explicit license before copying or adapting expression-level code.
+  `LICENSE` / `COPYING` file in the inspected project roots, and candidate R
+  files contain no separate reuse license. The repository owner has confirmed
+  ownership of both projects and expressly authorized TACT code reuse
+  (2027-01-01). This owner authorization resolves the sibling-code reuse
+  question for this project.
 - The public `shuyang-stat/contTimeCausal` repository page exposes no `LICENSE`
   file among its listed top-level files. Public availability is not a license
   to copy code. Use it only as an independently installed comparator unless
@@ -170,9 +174,9 @@ sftm(history,
          instrument = "simple",
          control = sftm_control(...))
 
-transform_time(fit, history)
-predict_untreated_survival(fit, newdata, times)
-profile_rmst_benefit(fit, profiles, t0, horizon)
+artificial_censor(history, sftm_fit, administrative)
+untreated_survival(pseudo, covariates = NULL, formula = ~ 1)
+rmst_benefit(sftm_fit, untreated_fit, profiles, t0, horizon)
 ```
 
 Core return object should retain coefficient vector, evaluated score and
@@ -218,6 +222,7 @@ its compiled interface, vignette previews, and reverse-dependency checks;
 those serve its broader maintenance needs.
 
 Review gate: agree on (1) the score and augmentation target, (2) a defensible
-root policy and status contract, (3) the estimand/API boundary between core
-and transplant layer, and (4) the source-code licensing approach. No estimator
-implementation has started in tact.
+root policy and status contract, and (3) the estimand/API boundary between core
+and transplant layer. Sibling-repository code reuse is authorized by the
+repository owner. The full SFTM estimator implementation and validation remain
+incomplete in tact.

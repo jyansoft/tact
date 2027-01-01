@@ -1,10 +1,13 @@
 #' tact: Time-Varying Structural Failure-Time Models
 #'
 #' The package is organized into a reusable continuous-time SFTM core and a
-#' separate transplant application layer. The agreed API includes
-#' \code{build_tvh()}, \code{sftm()}, and
-#' \code{profile_rmst_benefit()}, which will be added as their definitions
-#' and statistical review are completed.
+#' separate transplant application layer. [build_tvh()] constructs
+#' piecewise-constant histories from subject-level data and a separate long
+#' update table. [tvcoxph()] fits counting-process nuisance Cox models using
+#' [survival::coxph()]. [sftm()] wraps the current SFTM implementation under a
+#' formula interface, but the full estimator remains unvalidated. The
+#' transplant workflow uses [artificial_censor()], [untreated_survival()], and
+#' [rmst_benefit()] as a separate layer over the reusable core.
 #'
 #' The SFTM score framework follows Yang, Pieper, and Cools (2020). The
 #' vector-valued effects and time-varying effect-modifier extension, separate

@@ -7,12 +7,27 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-Transplant-specific decision-time estimands and workflows are planned as a
-separate layer over the reusable SFTM core. The profile-level function
-`profile_rmst_benefit(fit, profiles, t0, horizon)` is intended to represent a
-conditional residual restricted mean survival time contrast at landmark `t0`
-and follow-up limit `horizon`.
+Transplant-specific decision-time estimands and workflows are a separate layer
+over the reusable SFTM core. The workflow uses separate fits:
 
-The application layer is not implemented. Listing clocks, eligibility and
-initiation rules, profile construction, and registry data handling remain
-application choices and are not package runtime dependencies.
+```r
+pseudo <- artificial_censor(history, sftm_fit, administrative)
+untreated <- untreated_survival(pseudo, covariates, formula = ~ age + marker)
+benefit <- rmst_benefit(
+  sftm_fit, untreated, profiles, t0 = 0, horizon = 365
+)
+```
+
+`artificial_censor()` applies the fitted transformation and the administrative
+artificial-censoring rule. `untreated_survival()` fits Kaplan-Meier for `~ 1`
+or a baseline-covariate Cox model for a predictor formula. The latter is the
+untreated event-time model, separate from the time-varying nuisance Cox models
+inside `sftm()`. `rmst_benefit()` computes a profile-specific conditional
+residual RMST contrast from the two fitted objects.
+
+The current artificial-censoring implementation assumes absorbing initiation,
+within-person constant effect, known administrative follow-up ends, and no
+unadjusted early loss to follow-up. The full SFTM estimator remains
+unvalidated. Listing clocks, eligibility and initiation rules, profile
+construction, and registry data handling remain application choices and are
+not package runtime dependencies.
