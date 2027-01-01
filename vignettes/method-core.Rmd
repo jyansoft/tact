@@ -1,29 +1,145 @@
 ---
-title: "Method core"
+title: "The TACT method core"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Method core}
+  %\VignetteIndexEntry{The TACT method core}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+TACT's method core represents treatment initiation and covariate histories in
+continuous time. It provides three main steps: construct start-stop histories
+with `build_tvh()`, fit Cox models to those histories with `tvcoxph()`, and
+specify the structural failure-time model with `sftm()`. This example uses a
+simulated treatment-initiation cohort; it does not use transplant-specific
+estimands.
+
+## Construct the observed history
+
+The input to `build_tvh()` has one row per subject and records follow-up end,
+terminal-event status, and first treatment-initiation time. Repeated
+measurements are supplied in a separate long table. Values are carried forward
+from their measurement times, so the resulting history treats covariates as
+piecewise constant.
+
+```{r}
+set.seed(2027)
+n <- 300L
+administrative_end <- 5
+
+subjects <- data.frame(
+  id = seq_len(n),
+  age = pmin(pmax(rnorm(n, mean = 55, sd = 12), 18), 85),
+  event_time = rexp(n, rate = 0.12) + 0.1,
+  loss_time = rexp(n, rate = 0.08) + 0.1,
+  candidate_initiation = rexp(n, rate = 0.25) + 0.1
+)
+subjects$followup <- pmin(subjects$event_time, subjects$loss_time,
+                          administrative_end)
+subjects$event <- as.integer(subjects$event_time <=
+                               pmin(subjects$loss_time, administrative_end))
+subjects$initiation_time <- ifelse(
+  subjects$candidate_initiation < subjects$followup,
+  subjects$candidate_initiation,
+  NA_real_
+)
+
+covariate_history <- rbind(
+  data.frame(id = subjects$id, measured_at = 0,
+             marker = rnorm(n, mean = 0, sd = 1)),
+  data.frame(id = subjects$id, measured_at = 1.5,
+             marker = rnorm(n, mean = 0.2, sd = 1)),
+  data.frame(id = subjects$id, measured_at = 3,
+             marker = rnorm(n, mean = 0.4, sd = 1))
+)
+
+history <- tact::build_tvh(
+  subjects[c("id", "age", "followup", "event", "initiation_time")],
+  id, followup, event, initiation_time,
+  covariate_history = covariate_history,
+  covariate_times = measured_at
+)
+utils::head(history)
 ```
 
-The reusable method core is under development. `build_tvh()` constructs
-start-stop histories from subject-level data and long covariate update tables.
-`tvcoxph()` fits counting-process Cox nuisance models by wrapping
-`survival::coxph()` and uses `survival::basehaz()` for baseline hazard
-increments. The internal structural time transform is exact for piecewise-
-constant treatment and effect-modifier histories.
+The output uses `(tstart, tstop]` intervals. `event` marks the terminal event,
+`switch_event` marks first treatment initiation, and `treatment` is the
+absorbing treatment state. An initiation tied with a terminal event is treated
+as unobserved (terminal-first ordering). `NA` in `initiation_time` means no
+initiation was observed during follow-up. Measurement updates at interval
+boundaries apply after the boundary.
 
-The planned estimator follows the continuous-time structural failure-time
-score framework of Yang, Pieper, and Cools (2020), with project extensions for
-vector-valued effects, time-varying effect modifiers, and separate
-time-varying nuisance Cox models.
+`build_tvh()` does not evaluate a smooth path such as `log(time)` continuously.
+If such a term is needed, the current history representation requires a
+piecewise-constant approximation chosen by the analyst.
 
-The score and augmentation target, root existence and selection behavior, and
-identification checks for time-varying effect modifiers remain under review.
-The full estimator is not validated, so this vignette does not demonstrate
-estimator results.
+## Fit nuisance Cox models
+
+`tvcoxph()` wraps `survival::coxph()` for a supplied start-stop history. Its
+covariates are held constant within each input interval. The model below
+describes treatment initiation; its returned object also stores Breslow
+baseline-hazard increments for prediction and downstream score calculations.
+
+```{r}
+initiation_fit <- tact::tvcoxph(
+  survival::Surv(tstart, tstop, switch_event) ~ age + marker,
+  data = history,
+  id = "id"
+)
+coef(initiation_fit)
+utils::head(stats::predict(initiation_fit, type = "cumhaz", side = "left"))
+```
+
+The SFTM fit can specify treatment and censoring nuisance models separately.
+Their covariates may differ and can include the piecewise-constant updates in
+`history`. `sftm()` constructs the risk and event histories from the supplied
+data; the response event names in these two formulas identify the counting-
+process formula shape, while the history columns determine the risk-process
+conventions.
+
+## Specify the structural model
+
+`effect` is a one-sided formula with an intercept. Its model-matrix columns
+define the vector-valued structural effect `eta(t)`. Terms are evaluated on
+each history row, so a time-varying modifier contributes its interval value to
+the structural time transformation. The treatment, censoring, and outcome
+formulas specify separate nuisance designs.
+
+```{r, eval = FALSE}
+sftm_fit <- tact::sftm(
+  history,
+  effect = ~ age + marker,
+  treatment_model = survival::Surv(tstart, tstop, switch_event) ~
+    age + marker,
+  censoring_model = survival::Surv(tstart, tstop, event) ~
+    age + marker + treatment,
+  outcome_model = ~ age + marker,
+  control = tact::sftm_control(instrument = "simple")
+)
+
+sftm_fit$converged
+sftm_fit$psi
+sftm_fit$score_at_estimate
+sftm_fit$root_diagnostics
+sftm_fit$validation_status
+```
+
+The example fit is not executed while building this vignette. The estimator
+can fail to converge, and a converged root is not necessarily unique or
+statistically validated. In an analysis, inspect the returned diagnostics and
+report convergence separately from estimator validation.
+
+## Scope and validation
+
+The continuous-time score framework is based on Yang, Pieper, and Cools
+(2020). TACT's vector-valued and time-varying effect-modifier extension, with
+separate time-varying nuisance Cox models, is a project contribution. The
+full estimator is **not validated**: score and augmentation questions remain
+open, 27 root cases are unresolved, multiple roots have been verified, and no
+root-selection policy is justified. Time-varying effect-modifier
+identification also needs direct review. Do not present full-estimator results
+as validated until these issues are resolved.
+
+This vignette covers the reusable method core. For artificial censoring,
+random-loss IPCW, and profile-specific residual RMST benefit, see the
+`transplant-workflow` vignette.
