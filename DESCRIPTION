@@ -11,7 +11,7 @@ Description: Provides a reusable framework for continuous-time structural
     The core estimator and transplant-specific estimands are under development.
     Full-estimator validation is incomplete; see the package documentation for
     unresolved score, augmentation, and root-selection questions.
-License: GPL-3 + file LICENSE
+License: GPL (>= 3)
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports:
