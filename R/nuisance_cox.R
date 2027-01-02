@@ -74,13 +74,13 @@
 #' @param ties Currently only "breslow", as required by the SFTM score.
 #' @param weights Optional positive finite case weights, one per input row.
 #'
-#' @return A tvcoxph object with the coxph fit, uncentered baseline hazard
+#' @return A `tact_tvcoxph` object with the coxph fit, uncentered baseline hazard
 #'   increments in jumps, and history metadata. Baseline hazards are obtained
 #'   from survival::basehaz(), rather than a second implementation of Breslow
 #'   estimation. No extrapolation or covariate expansion is performed here.
 #'
 #' @seealso [build_tvh()] for constructing interval histories and
-#'   [predict.tvcoxph()] for linear predictor, cumulative hazard, and survival
+#'   [predict.tact_tvcoxph()] for linear predictor, cumulative hazard, and survival
 #'   predictions.
 #'
 #' @examples
@@ -179,12 +179,12 @@ tvcoxph <- function(formula, data, id = "id", ties = "breslow",
     event_column = columns[3L], event_rows = event_rows,
     event_times = event_times, terminal = terminal, ties = ties,
     weights = weights
-  ), class = "tvcoxph")
+  ), class = "tact_tvcoxph")
 }
 
-#' Predict from a fitted tvcoxph model
+#' Predict from a fitted time-varying Cox model
 #'
-#' @param object A tvcoxph object.
+#' @param object A `tact_tvcoxph` object returned by [tvcoxph()].
 #' @param newdata Interval data, or NULL for the fitted histories. For hazard
 #'   predictions, include ID, start, stop, and model covariates. The event
 #'   column is not required.
@@ -215,7 +215,7 @@ tvcoxph <- function(formula, data, id = "id", ties = "breslow",
 #' predict(fit, type = "cumhaz", side = "left")
 #'
 #' @export
-predict.tvcoxph <- function(object, newdata = NULL,
+predict.tact_tvcoxph <- function(object, newdata = NULL,
                             type = c("lp", "cumhaz", "survival"),
                             times = NULL, side = c("right", "left"), ...) {
   type <- match.arg(type)
@@ -264,10 +264,10 @@ predict.tvcoxph <- function(object, newdata = NULL,
 }
 
 #' @export
-coef.tvcoxph <- function(object, ...) stats::coef(object$fit, ...)
+coef.tact_tvcoxph <- function(object, ...) stats::coef(object$fit, ...)
 
 #' @export
-vcov.tvcoxph <- function(object, ...) stats::vcov(object$fit, ...)
+vcov.tact_tvcoxph <- function(object, ...) stats::vcov(object$fit, ...)
 
 # Character-column adapter retained for the SFTM's covariate-list interface.
 # Both nuisance models dispatch to the same public fitting function.

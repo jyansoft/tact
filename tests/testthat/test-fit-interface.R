@@ -27,7 +27,7 @@ test_that("SFTM controls keep solver settings explicit", {
     outcome_regression = "inverse_weighted_response"
   )
 
-  expect_s3_class(control, "sftm_control")
+  expect_s3_class(control, "tact_sftm_control")
   expect_equal(control$initial, c(0, 0))
   expect_equal(control$root_tol, 1e-6)
   expect_equal(control$outcome_regression, "inverse_weighted_response")

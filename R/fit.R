@@ -15,7 +15,7 @@
 #'   statistical review.
 #' @param score_engine One of `"cached_linear"` or `"direct"`.
 #'
-#' @return An object of class `sftm_control`.
+#' @return An object of class `tact_sftm_control`.
 #'
 #' @examples
 #' sftm_control(root_tol = 1e-7, instrument = "simple")
@@ -50,7 +50,7 @@ sftm_control <- function(initial = NULL,
     estimate_outcome_model = estimate_outcome_model,
     outcome_regression = outcome_regression,
     score_engine = score_engine
-  ), class = "sftm_control")
+  ), class = "tact_sftm_control")
 }
 
 #' Fit the current continuous-time SFTM implementation
@@ -93,7 +93,7 @@ sftm_control <- function(initial = NULL,
 #'   regression, defaulting to an intercept-only model.
 #' @param control Settings from [sftm_control()].
 #'
-#' @return An object of class `sftm_fit` containing `psi`, `score_at_estimate`,
+#' @return An object of class `tact_sftm_fit` containing `psi`, `score_at_estimate`,
 #'   `root_diagnostics`, nuisance model fits, and `converged`. It also contains
 #'   `validation_status = "not validated"` and a note that uniqueness and root
 #'   selection have not been established. For a nonconverged fit, `psi` is
@@ -122,7 +122,7 @@ sftm <- function(history,
                  censoring_model = survival::Surv(tstart, tstop, censored) ~ 1,
                  outcome_model = ~ 1,
                  control = sftm_control()) {
-  if (!inherits(control, "sftm_control")) {
+  if (!inherits(control, "tact_sftm_control")) {
     stop("control must be created by sftm_control().", call. = FALSE)
   }
   required <- c("id", "tstart", "tstop", "event", "switch_event", "treatment")
@@ -165,7 +165,7 @@ sftm <- function(history,
       initial = control$initial,
       root_tol = control$root_tol
     ),
-    sftm_nonconvergence = function(error) {
+    tact_sftm_nonconvergence = function(error) {
       diagnostics <- error$root_diagnostics
       candidate <- diagnostics$root
       if (length(candidate) == length(effect_design$labels)) {
@@ -199,7 +199,7 @@ sftm <- function(history,
   result$treatment_model <- treatment_model
   result$censoring_model <- censoring_model
   result$outcome_model <- outcome_model
-  class(result) <- c("sftm_fit", "list")
+  class(result) <- c("tact_sftm_fit", "list")
   result
 }
 
@@ -266,7 +266,7 @@ sftm <- function(history,
 }
 
 #' @export
-coef.sftm_fit <- function(object, ...) {
+coef.tact_sftm_fit <- function(object, ...) {
   if (!isTRUE(object$converged)) {
     stop("No coefficient estimate is available for a nonconverged fit.",
          call. = FALSE)
@@ -275,7 +275,7 @@ coef.sftm_fit <- function(object, ...) {
 }
 
 #' @export
-print.sftm_fit <- function(x, ...) {
+print.tact_sftm_fit <- function(x, ...) {
   cat("TACT SFTM fit\n")
   cat("Validation status: ", x$validation_status, "\n", sep = "")
   cat("Numerically converged: ", isTRUE(x$converged), "\n", sep = "")

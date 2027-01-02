@@ -32,7 +32,7 @@ statistical review.}
 \item{score_engine}{One of `"cached_linear"` or `"direct"`.}
 }
 \value{
-An object of class `sftm_control`.
+An object of class `tact_sftm_control`.
 }
 \description{
 Creates the control settings used by [sftm()]. The current solver uses one

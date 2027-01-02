@@ -332,7 +332,7 @@
     max_followup = max_event, landmark = landmark,
     censoring_fit = censor_fit, outcome_data = outcome_data,
     validation_status = "not validated"
-  ), class = c("untreated_survival", "sftm_untreated_survival"))
+  ), class = "tact_untreated_survival")
 }
 
 #' Fit a no-treatment survival curve to artificial-censoring outcomes
@@ -393,7 +393,7 @@
   structure(list(kind = kind, fit = fit, times = times, step = step,
                  covariate_names = covariate_names,
                  max_followup = max(pseudo$pseudo_time)),
-            class = "sftm_untreated_survival")
+            class = "tact_untreated_survival")
 }
 
 .ac_step_survival <- function(model, time, multiplier) {
@@ -424,7 +424,7 @@
 #' @return One row per profile with the two rRMSTs and their difference.
 #' @keywords internal
 .predict_residual_benefit <- function(model, profiles, tau, effect_path = NULL) {
-  if (!inherits(model, "sftm_untreated_survival")) {
+  if (!inherits(model, "tact_untreated_survival")) {
     stop("model must come from fit_untreated_survival().", call. = FALSE)
   }
   if (length(tau) != 1L || !is.numeric(tau) || !is.finite(tau) || tau <= 0) {
@@ -576,7 +576,7 @@ artificial_censor <- function(history, sftm_fit, administrative = NULL) {
 #' @param landmark Original follow-up time for the transformed-time landmark
 #'   Cox model.
 #' @param subject_weights Optional positive finite weights named by subject ID.
-#' @return An `untreated_survival` object containing the fitted survival model,
+#' @return A `tact_untreated_survival` object containing the fitted survival model,
 #'   model support, and formula metadata.
 #' @seealso [artificial_censor()], [rmst_benefit()]
 #' @examples
@@ -649,9 +649,69 @@ untreated_survival <- function(pseudo, covariates = NULL, formula = ~ 1,
     result$contrasts <- expanded$contrasts
     result$column_labels <- expanded$labels[-1L]
   }
-  class(result) <- c("untreated_survival", "sftm_untreated_survival")
+  class(result) <- "tact_untreated_survival"
   result$validation_status <- "not validated"
   result
+}
+
+#' Print an untreated survival fit
+#'
+#' Displays the outcome model type, landmark, random-censoring adjustment,
+#' follow-up support, and validation status. Cox model coefficients are also
+#' shown when present.
+#'
+#' @param x An object returned by [untreated_survival()].
+#' @param ... Reserved for future methods; currently unused.
+#' @return `x`, invisibly.
+#' @seealso [untreated_survival()]
+#' @examples
+#' pseudo <- data.frame(
+#'   id = 1:4, pseudo_time = c(2, 3, 4, 5),
+#'   pseudo_event = c(1, 0, 1, 0)
+#' )
+#' print(untreated_survival(pseudo))
+#' @export
+print.tact_untreated_survival <- function(x, ...) {
+  model_type <- if (identical(x$kind, "km")) {
+    "Kaplan-Meier"
+  } else if (identical(x$kind, "cox") && !is.null(x$landmark)) {
+    "landmark Cox"
+  } else if (identical(x$kind, "cox")) {
+    "Cox"
+  } else {
+    "unknown"
+  }
+  cat("TACT untreated survival fit\n")
+  cat("Outcome model: ", model_type, "\n", sep = "")
+  if (is.null(x$landmark)) {
+    cat("Landmark: none\n")
+  } else {
+    cat("Landmark (original time): ", x$landmark, "\n", sep = "")
+  }
+  censoring_status <- if (is.null(x$censoring_fit)) {
+    "not fitted"
+  } else {
+    "full-history IPCW fitted"
+  }
+  cat("Random-censoring adjustment: ", censoring_status, "\n", sep = "")
+  if (!is.null(x$max_followup)) {
+    cat("Maximum supported transformed follow-up: ", x$max_followup,
+        "\n", sep = "")
+  }
+  validation_status <- if (is.null(x$validation_status)) {
+    "not recorded"
+  } else {
+    x$validation_status
+  }
+  cat("Estimator validation status: ", validation_status, "\n", sep = "")
+  if (identical(model_type, "Cox") || identical(model_type, "landmark Cox")) {
+    coefficients <- stats::coef(x$fit)
+    if (length(coefficients)) {
+      cat("Outcome model coefficients:\n")
+      print(coefficients)
+    }
+  }
+  invisible(x)
 }
 
 #' Estimate profile-specific conditional residual RMST benefit
@@ -683,7 +743,7 @@ untreated_survival <- function(pseudo, covariates = NULL, formula = ~ 1,
 #' @export
 rmst_benefit <- function(sftm_fit, untreated_fit, profiles, t0, horizon) {
   .check_sftm_fit(sftm_fit)
-  if (!inherits(untreated_fit, "untreated_survival")) {
+  if (!inherits(untreated_fit, "tact_untreated_survival")) {
     stop("untreated_fit must come from untreated_survival().", call. = FALSE)
   }
   if (!is.data.frame(profiles) || !nrow(profiles) ||
@@ -742,7 +802,7 @@ rmst_benefit <- function(sftm_fit, untreated_fit, profiles, t0, horizon) {
 }
 
 .check_sftm_fit <- function(x) {
-  if (!inherits(x, "sftm_fit") || !isTRUE(x$converged) ||
+  if (!inherits(x, "tact_sftm_fit") || !isTRUE(x$converged) ||
       is.null(x$psi)) {
     stop("sftm_fit must be a numerically converged sftm() result.",
          call. = FALSE)

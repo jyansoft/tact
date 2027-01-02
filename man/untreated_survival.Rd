@@ -39,7 +39,7 @@ Cox model.}
 \item{subject_weights}{Optional positive finite weights named by subject ID.}
 }
 \value{
-An `untreated_survival` object containing the fitted survival model,
+A `tact_untreated_survival` object containing the fitted survival model,
   model support, and formula metadata.
 }
 \description{

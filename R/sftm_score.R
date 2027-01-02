@@ -253,7 +253,7 @@ prepare_sftm_nuisance <- function(history,
     switch_fit = switch_fit,
     censor_fit = censor_fit,
     censor_survival = kc
-  ), class = "sftm_nuisance_cache")
+  ), class = "tact_sftm_nuisance_cache")
 }
 
 #' Prepare the SFTM estimating equation without solving it
@@ -263,7 +263,7 @@ prepare_sftm_nuisance <- function(history,
 #' once. The returned functions accept a coefficient vector in the order
 #' given by `coefficient_names`. The score is normalized by subject count.
 #'
-#' @return An `sftm_score` list with `score`, analytic `jacobian`, and
+#' @return A `tact_sftm_score` list with `score`, analytic `jacobian`, and
 #'   `transformed_outcome` functions, coefficient names, nuisance fits,
 #'   censoring survival, and model settings. Transformed outcomes are named
 #'   by subject ID; align by ID when comparing with other interfaces.
@@ -340,7 +340,7 @@ prepare_sftm_score <- function(history,
       censoring_covariates = censoring_covariates
     )
   }
-  if (!inherits(nuisance_cache, "sftm_nuisance_cache")) {
+  if (!inherits(nuisance_cache, "tact_sftm_nuisance_cache")) {
     stop("nuisance_cache must be created by prepare_sftm_nuisance().",
          call. = FALSE)
   }
@@ -566,7 +566,7 @@ prepare_sftm_score <- function(history,
     instrument = instrument, estimate_outcome_model = estimate_outcome_model,
     outcome_regression = outcome_regression, score_engine = score_engine,
     switch_model = switch_fit$fit, censor_model = censor_fit$fit,
-    censor_survival = kc, n = length(ids)), class = "sftm_score")
+    censor_survival = kc, n = length(ids)), class = "tact_sftm_score")
 }
 
 #' Fit a continuous-time SFTM with time-varying effect modifiers
@@ -643,7 +643,7 @@ fit_sftm_gestimation <- function(history,
       list(message = paste0("SFTM estimating equation did not converge; maximum residual = ",
                             signif(root$residual_norm, 6), "."),
            call = NULL, root_diagnostics = root),
-      class = c("sftm_nonconvergence", "error", "condition"))
+      class = c("tact_sftm_nonconvergence", "error", "condition"))
     stop(condition)
   }
   names(root$root) <- equation$coefficient_names

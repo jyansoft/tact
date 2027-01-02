@@ -12,7 +12,7 @@ test_that("public transplant workflow carries fitted formula designs", {
     converged = TRUE, psi = c("(Intercept)" = 0, "modifier" = 0.1),
     effect_terms = effect$terms, effect_xlevels = effect$xlevels,
     effect_contrasts = effect$contrasts, validation_status = "not validated"
-  ), class = c("sftm_fit", "list"))
+  ), class = c("tact_sftm_fit", "list"))
   administrative <- data.frame(id = 1:6, admin_end = history$tstop)
 
   pseudo <- artificial_censor(history, sftm_fit, administrative)
@@ -23,7 +23,7 @@ test_that("public transplant workflow carries fitted formula designs", {
   benefit <- rmst_benefit(sftm_fit, untreated, profiles,
                           t0 = 0, horizon = 1)
 
-  expect_s3_class(untreated, "untreated_survival")
+  expect_s3_class(untreated, "tact_untreated_survival")
   expect_equal(nrow(pseudo), 6L)
   expect_equal(nrow(benefit), 3L)
   expect_equal(benefit$validation_status, rep("not validated", 3))
@@ -40,7 +40,7 @@ test_that("untreated_survival supports a baseline Cox formula", {
 
   model <- untreated_survival(pseudo, covariates, formula = ~ marker)
 
-  expect_s3_class(model, "untreated_survival")
+  expect_s3_class(model, "tact_untreated_survival")
   expect_equal(model$kind, "cox")
   expect_equal(length(model$covariate_names), 1L)
   expect_equal(model$validation_status, "not validated")
@@ -61,7 +61,7 @@ test_that("random loss is retained and adjusted with full-history IPCW", {
     converged = TRUE, psi = c("(Intercept)" = 0),
     effect_terms = design$terms, effect_xlevels = design$xlevels,
     effect_contrasts = design$contrasts
-  ), class = c("sftm_fit", "list"))
+  ), class = c("tact_sftm_fit", "list"))
   administrative <- data.frame(id = 1:4, admin_end = rep(4, 4))
 
   pseudo <- artificial_censor(history, sftm_fit, administrative)

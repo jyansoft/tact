@@ -37,7 +37,7 @@ regression, defaulting to an intercept-only model.}
 \item{control}{Settings from [sftm_control()].}
 }
 \value{
-An object of class `sftm_fit` containing `psi`, `score_at_estimate`,
+An object of class `tact_sftm_fit` containing `psi`, `score_at_estimate`,
   `root_diagnostics`, nuisance model fits, and `converged`. It also contains
   `validation_status = "not validated"` and a note that uniqueness and root
   selection have not been established. For a nonconverged fit, `psi` is

@@ -19,7 +19,7 @@ prepare_sftm_score(
 )
 }
 \value{
-An `sftm_score` list with `score`, analytic `jacobian`, and
+A `tact_sftm_score` list with `score`, analytic `jacobian`, and
   `transformed_outcome` functions, coefficient names, nuisance fits,
   censoring survival, and model settings. Transformed outcomes are named
   by subject ID; align by ID when comparing with other interfaces.

@@ -22,7 +22,7 @@ beginning at that boundary. Missing model values fail.}
 \item{weights}{Optional positive finite case weights, one per input row.}
 }
 \value{
-A tvcoxph object with the coxph fit, uncentered baseline hazard
+A `tact_tvcoxph` object with the coxph fit, uncentered baseline hazard
   increments in jumps, and history metadata. Baseline hazards are obtained
   from survival::basehaz(), rather than a second implementation of Breslow
   estimation. No extrapolation or covariate expansion is performed here.
@@ -48,6 +48,6 @@ predict(fit, type = "survival", side = "left")
 }
 \seealso{
 [build_tvh()] for constructing interval histories and
-  [predict.tvcoxph()] for linear predictor, cumulative hazard, and survival
+  [predict.tact_tvcoxph()] for linear predictor, cumulative hazard, and survival
   predictions.
 }
