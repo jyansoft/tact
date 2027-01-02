@@ -7,7 +7,7 @@
 .make_artificial_censored_outcomes(
   history,
   psi,
-  administrative,
+  administrative = NULL,
   treatment_column = "treatment"
 )
 }
@@ -18,7 +18,10 @@ within a person for this artificial-censoring construction.}
 
 \item{psi}{Named SFTM coefficient vector.}
 
-\item{administrative}{One row per subject with id and admin_end columns.}
+\item{administrative}{Optional data frame with one row per subject and
+`id` and finite positive `admin_end` columns. Use `NULL` when there is no
+administrative follow-up cutoff; all non-event observed endpoints are
+then treated as random censoring.}
 
 \item{treatment_column}{Binary treatment column name.}
 }
@@ -29,10 +32,12 @@ One row per subject with pseudo_time and pseudo_event, plus audit
   history used by [untreated_survival()].
 }
 \description{
-Uses the lower envelope of transformed administrative censoring times for
-absorbing treatment initiation with an effect that is constant within each
-person. Early random loss to follow-up is retained as a censoring endpoint;
-it is not replaced by the administrative end. The returned history retains
-interval-level transformed times for full-history IPCW estimation.
+Uses the lower envelope of transformed administrative censoring times when
+an administrative end is supplied. Without an administrative end, no
+artificial administrative censoring is applied. This construction assumes
+absorbing treatment initiation and an effect that is constant within each
+person. Random loss to follow-up is retained as a censoring endpoint. The
+returned history retains interval-level transformed times for full-history
+IPCW estimation.
 }
 \keyword{internal}

@@ -28,7 +28,10 @@ a transformed-time landmark Cox model.}
 \item{censoring_model}{Optional full-history counting-process formula for
 random loss, such as
 `survival::Surv(tstart, tstop, random_censor) ~ x + treatment`. It must
-model random censoring only; administrative censoring is not an event.}
+model random censoring only; administrative censoring is not an event.
+It may be `NULL` when no random loss occurs, but is required when `pseudo`
+contains any random-censored subjects. It is independent of whether
+`artificial_censor()` was given administrative ends.}
 
 \item{landmark}{Original follow-up time for the transformed-time landmark
 Cox model.}

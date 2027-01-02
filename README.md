@@ -18,7 +18,13 @@ transplant workflow is exposed as `artificial_censor()`,
 and untreated-survival fits. Early random loss can remain a censoring endpoint;
 `untreated_survival()` can estimate full-history censoring IPCW for a
 transformed-time landmark Cox fit, with administrative censoring treated as a
-separate mechanism. IPCW integrates time-varying censoring hazards over the
+separate mechanism. `artificial_censor()` accepts administrative ends when the
+study has them and supports studies with no administrative cutoff. The
+administrative ends and the random-censoring model are independent: pass
+`administrative = NULL` when there is no administrative cutoff, and leave
+`censoring_model = NULL` when there is no random loss. If random loss occurs,
+the full-history censoring model is required, whether or not administrative
+ends are also supplied. IPCW integrates time-varying censoring hazards over the
 observed covariate path. The transplant contrast is defined for a profile and
 is not an individual counterfactual benefit.
 

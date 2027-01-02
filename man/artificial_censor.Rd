@@ -4,33 +4,36 @@
 \alias{artificial_censor}
 \title{Create artificial-censoring outcomes from an SFTM fit}
 \usage{
-artificial_censor(history, sftm_fit, administrative)
+artificial_censor(history, sftm_fit, administrative = NULL)
 }
 \arguments{
 \item{history}{A `build_tvh()` history used with [sftm()].}
 
 \item{sftm_fit}{A numerically converged [sftm()] result.}
 
-\item{administrative}{A data frame with one row per subject and columns
-`id` and `admin_end`, the administrative follow-up end.}
+\item{administrative}{Optional data frame with one row per subject and
+`id` and finite positive `admin_end` columns. Use `NULL` when no
+administrative follow-up cutoff is part of the study design.}
 }
 \value{
 One row per subject with pseudo-time, pseudo-event, random-censoring,
   and artificial-censoring fields. The `transformed_history` attribute
   contains the interval-level transformed history used by
-  [untreated_survival()].
+  [untreated_survival()]. When `administrative = NULL`, `admin_end` and
+  `artificial_censor_time` are `Inf`, and no administrative artificial
+  censoring is applied.
 }
 \description{
-Applies the fitted SFTM time transformation and the administrative-censoring
-lower-envelope rule used for absorbing treatment initiation. This workflow
-currently requires the fitted effect value to be constant within each
-person's observed history and administrative follow-up ends for all
-subjects. Early random loss is retained as its own censoring endpoint and
-can be adjusted by a full-history model in [untreated_survival()].
+Applies the fitted SFTM time transformation and, when supplied, the
+administrative-censoring lower-envelope rule used for absorbing treatment
+initiation. The fitted effect value must be constant within each person's
+observed history. Administrative follow-up ends are optional. Random loss
+remains a separate censoring endpoint and can be adjusted by a full-history
+model in [untreated_survival()].
 }
 \examples{
 \dontrun{
-pseudo <- artificial_censor(history, sftm_fit, administrative)
+pseudo <- artificial_censor(history, sftm_fit, administrative = NULL)
 }
 }
 \seealso{

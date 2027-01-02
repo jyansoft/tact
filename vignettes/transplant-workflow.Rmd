@@ -18,26 +18,27 @@ definitions have been specified.
 Each row of `subjects` represents one person. `followup` is the observed end of
 follow-up, `death` marks a terminal event, and `transplant_time` is the first
 observed transplant time (or `NA` if transplant did not occur before follow-up
-ended). A separate long table records repeated marker measurements. The
-administrative end is kept separately from random loss and terminal events.
+ended). A separate long table records repeated marker measurements. Each
+subject also has an administrative end. Some subjects are lost before that
+end; others reach it without a terminal event.
 
 ```{r}
 set.seed(2027)
 n <- 300L
-administrative_end <- 5
 
 subjects <- data.frame(
   id = seq_len(n),
   age = pmin(pmax(rnorm(n, mean = 55, sd = 12), 18), 85),
   risk_group = factor(sample(c("lower", "higher"), n, replace = TRUE)),
+  admin_end = runif(n, min = 4.5, max = 6),
   event_time = rexp(n, rate = 0.12) + 0.1,
   loss_time = rexp(n, rate = 0.08) + 0.1,
   candidate_transplant = rexp(n, rate = 0.25) + 0.1
 )
 subjects$followup <- pmin(subjects$event_time, subjects$loss_time,
-                        administrative_end)
+                          subjects$admin_end)
 subjects$death <- as.integer(subjects$event_time <=
-                             pmin(subjects$loss_time, administrative_end))
+                               pmin(subjects$loss_time, subjects$admin_end))
 subjects$transplant_time <- ifelse(
   subjects$candidate_transplant < subjects$followup,
   subjects$candidate_transplant,
@@ -81,7 +82,7 @@ effect and untreated-survival formulas.
 landmark <- 2
 administrative <- data.frame(
   id = subjects$id,
-  admin_end = rep(administrative_end, nrow(subjects))
+  admin_end = subjects$admin_end
 )
 
 sftm_fit <- tact::sftm(
@@ -125,13 +126,17 @@ head(benefit)
 ```
 
 `artificial_censor()` transforms follow-up using the fitted SFTM and applies
-the administrative artificial-censoring rule. `untreated_survival()` fits the
-transformed-time landmark Cox model. When random loss to follow-up occurs, its
-`censoring_model` must describe random loss on the original start-stop history;
-TACT calculates IPCW using each person's covariate path. Administrative
-censoring is not treated as a random-censoring event. `rmst_benefit()` returns
-a profile-specific conditional residual RMST contrast at the chosen landmark
-and horizon.
+the administrative artificial-censoring rule. The administrative end is
+subject-specific here; random loss before that time is kept as a separate
+censoring event. The two mechanisms are independent inputs: pass
+`administrative = NULL` when a study has no administrative cutoff, and leave
+`censoring_model = NULL` when it has no random loss. Without an administrative
+cutoff, every non-event observed endpoint is treated as random loss. If random
+loss occurs, its full-history censoring model is required whether or not
+administrative ends are supplied. `untreated_survival()` fits the
+transformed-time landmark Cox model. TACT calculates IPCW from each subject's
+covariate path. `rmst_benefit()` returns a profile-specific conditional
+residual RMST contrast at the chosen landmark and horizon.
 
 The model formulas are examples, not recommended covariate sets. Users should
 choose them from their study design and causal assumptions, inspect the model

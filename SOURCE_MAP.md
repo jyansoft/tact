@@ -16,7 +16,7 @@ sibling repositories remain read-only and are not runtime dependencies.
 - Use separate fitted objects for artificial censoring, untreated survival,
   and profile benefit. The exported package name for the profile-specific
   conditional residual RMST contrast is `rmst_benefit()`:
-  `artificial_censor(history, sftm_fit, administrative)`,
+  `artificial_censor(history, sftm_fit, administrative = NULL)`,
   `untreated_survival(pseudo, covariates, formula)`, and
   `rmst_benefit(sftm_fit, untreated_fit, profiles, t0, horizon)`.
 - These decisions do not settle the estimator score, augmentation target, or
@@ -32,7 +32,7 @@ sibling repositories remain read-only and are not runtime dependencies.
 | Censoring nuisance Cox model | `tvcoxph.R`; separate history construction in `sftm_general_estimator.R` | Lung supplement `eq: K_c`, `eq: cox_hazard_c`, and `eq:psi_est`. The censoring risk history continues through treatment initiation and updates treatment status. | Existing IPCW approach and Cox software. tact needs independent tests of risk-set conventions and left-limit `G_C(T-)`. |
 | Vector-valued structural effects and time-varying modifiers | `sftm_general_estimator.R`: `prepare_sftm_score()`, `fit_sftm_gestimation()`; `sftm_transform.R` | Lung manuscript Eq. (1), `eta_i(t)` at lines 236–240; supplement Eq. `eq:est` / `eq:psi_est` and local Jacobian condition. Review manuscript Eq. `eq:sftm_es` gives the score class. | The continuous-time base score comes from Yang et al. The source manuscript’s generalized vector-valued and longitudinal effect-modifier implementation is a tact contribution. Its validity is unresolved; the baseline weighted-rank uniqueness result does not automatically extend to time-varying modifiers. |
 | Conditional transformed-time mean augmentation | `sftm_general_estimator.R`; scalar/baseline special case in `yang2020_estimator.R` | Lung supplement Eq. `eq:est`; description says the score is doubly robust under specified conditions. | Doubly robust score class is from Yang et al. The exact augmentation target, regression weighting/response choice, and implementation must be reconciled to the paper supplement before claiming that property. |
-| Profile-specific conditional residual RMST benefit | `artificial_censor_rmst.R` and `independent/weibull_benefit_point_simulation.R` | Lung manuscript lines 289–399: transformed administrative censoring lower envelope, untreated survival, then `delta_i(tau;t0) = rRMST_i^(1) - rRMST_i^(0)` at lines 345–399. The independent point simulation fits the random-censoring model on full start-stop histories and applies IPCW to a transformed-time landmark Cox model. | This transplant decision-time estimand and workflow are a project contribution. It is a profile-level conditional contrast, not an individual counterfactual benefit. Current package workflow supports random loss separately from administrative censoring but retains the absorbing-initiation and within-person constant-effect restrictions. Its IPCW integrates time-varying censoring predictors over their observed paths. |
+| Profile-specific conditional residual RMST benefit | `artificial_censor_rmst.R` and `independent/weibull_benefit_point_simulation.R` | Lung manuscript lines 289–399: transformed administrative censoring lower envelope, untreated survival, then `delta_i(tau;t0) = rRMST_i^(1) - rRMST_i^(0)` at lines 345–399. The independent point simulation fits the random-censoring model on full start-stop histories and applies IPCW to a transformed-time landmark Cox model. | This transplant decision-time estimand and workflow are a project contribution. It is a profile-level conditional contrast, not an individual counterfactual benefit. Administrative ends and random loss are independent mechanisms: either may be absent, and both may occur. Current package workflow retains the absorbing-initiation and within-person constant-effect restrictions. Its IPCW integrates time-varying censoring predictors over their observed paths. |
 | Subject bootstrap | `bootstrap.R` | Lung manuscript interval discussion and bootstrap results; no new identifying equation. | Standard inference workflow. It must preserve fit failures and root ambiguity rather than hide them. |
 | Transplant data and estimands | `data_interface.R`; transplant manuscript sections on listing, offers, eligibility and strategy | Review manuscript `Defining transplant survival benefit` and target trial table; lung manuscript Introduction and benefit section. | Application layer only. Keep transplant assumptions, offer/eligibility rules, and registry workflows out of the reusable core. |
 | Scalar comparator | `yang2020_estimator.R`, `yang2020_authors_comparison.R`; external `contTimeCausal::ctSFTM()` | Yang et al. (2020); lung `R/README.md`, “Method references and implementation status.” | Comparator for selected scalar cases. Its pooled-time interface and nuisance model do not cover tact’s full time-varying nuisance/effect design. Do not wrap it as the core implementation. |
@@ -176,7 +176,7 @@ sftm(history,
          instrument = "simple",
          control = sftm_control(...))
 
-artificial_censor(history, sftm_fit, administrative)
+artificial_censor(history, sftm_fit, administrative = NULL)
 untreated_survival(
   pseudo,
   formula = Surv(u_start, u_stop, pseudo_event) ~ profile_covariates,

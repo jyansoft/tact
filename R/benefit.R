@@ -28,48 +28,64 @@
 
 #' Make artificial-censoring outcomes on the untreated time scale
 #'
-#' Uses the lower envelope of transformed administrative censoring times for
-#' absorbing treatment initiation with an effect that is constant within each
-#' person. Early random loss to follow-up is retained as a censoring endpoint;
-#' it is not replaced by the administrative end. The returned history retains
-#' interval-level transformed times for full-history IPCW estimation.
+#' Uses the lower envelope of transformed administrative censoring times when
+#' an administrative end is supplied. Without an administrative end, no
+#' artificial administrative censoring is applied. This construction assumes
+#' absorbing treatment initiation and an effect that is constant within each
+#' person. Random loss to follow-up is retained as a censoring endpoint. The
+#' returned history retains interval-level transformed times for full-history
+#' IPCW estimation.
 #'
 #' @param history Sorted start-stop history with id, tstart, tstop, event, and
 #'   binary treatment. Effect modifiers may be present, but must be constant
 #'   within a person for this artificial-censoring construction.
 #' @param psi Named SFTM coefficient vector.
-#' @param administrative One row per subject with id and admin_end columns.
+#' @param administrative Optional data frame with one row per subject and
+#'   `id` and finite positive `admin_end` columns. Use `NULL` when there is no
+#'   administrative follow-up cutoff; all non-event observed endpoints are
+#'   then treated as random censoring.
 #' @param treatment_column Binary treatment column name.
 #' @return One row per subject with pseudo_time and pseudo_event, plus audit
 #'   columns including random-censoring and artificial-censoring indicators.
 #'   The `transformed_history` attribute stores the interval-level transformed
 #'   history used by [untreated_survival()].
 #' @keywords internal
-.make_artificial_censored_outcomes <- function(history, psi, administrative,
+.make_artificial_censored_outcomes <- function(history, psi, administrative = NULL,
                                                treatment_column = "treatment") {
   needed <- c("id", "tstart", "tstop", "event", treatment_column)
   if (length(setdiff(needed, names(history))) ||
-      length(setdiff(c("id", "admin_end"), names(administrative)))) {
-    stop("history needs id/tstart/tstop/event/treatment; administrative needs id/admin_end.",
+      (!is.null(administrative) &&
+       (!is.data.frame(administrative) ||
+        length(setdiff(c("id", "admin_end"), names(administrative)))))) {
+    stop("history needs id/tstart/tstop/event/treatment; administrative must be NULL or have id/admin_end.",
          call. = FALSE)
   }
-  if (!nrow(history) || !nrow(administrative) || anyNA(history$id) ||
-      anyNA(administrative$id) || anyDuplicated(administrative$id)) {
-    stop("Subjects and administrative ends must have nonmissing unique IDs.",
+  if (!nrow(history) || anyNA(history$id)) {
+    stop("history must contain subjects with nonmissing IDs.",
          call. = FALSE)
   }
-  if (!is.numeric(administrative$admin_end) ||
-      any(!is.finite(administrative$admin_end)) ||
-      any(administrative$admin_end <= 0)) {
-    stop("admin_end must be finite and positive for every subject.", call. = FALSE)
+  if (!is.null(administrative)) {
+    if (!nrow(administrative) || anyNA(administrative$id) ||
+        anyDuplicated(administrative$id)) {
+      stop("Administrative ends must have nonmissing unique IDs.",
+           call. = FALSE)
+    }
+    if (!is.numeric(administrative$admin_end) ||
+        any(!is.finite(administrative$admin_end)) ||
+        any(administrative$admin_end <= 0)) {
+      stop("admin_end must be finite and positive for every subject.",
+           call. = FALSE)
+    }
   }
   if (anyNA(history$event) || any(!history$event %in% c(0, 1))) {
     stop("event must be fully observed and coded 0/1.", call. = FALSE)
   }
   ids <- unique(history$id)
-  if (length(ids) != nrow(administrative) ||
-      anyNA(match(ids, administrative$id))) {
-    stop("administrative must contain exactly the subjects in history.", call. = FALSE)
+  if (!is.null(administrative) &&
+      (length(ids) != nrow(administrative) ||
+       anyNA(match(ids, administrative$id)))) {
+    stop("administrative must contain exactly the subjects in history.",
+         call. = FALSE)
   }
   transformed <- .sftm_transform_time(history, psi, treatment_column)
   eta <- .ac_eta(history, psi)
@@ -90,15 +106,30 @@
     observed_event[j] <- utils::tail(history$event[ix], 1L)
     eta_id[j] <- eta[ix[1L]]
   }
-  admin_end <- administrative$admin_end[match(ids, administrative$id)]
-  if (any(observed_time > admin_end)) {
-    stop("Observed follow-up exceeds admin_end.", call. = FALSE)
-  }
-  # An observed failure at admin_end retains the recorded failure status.
-  # Equality with the lower envelope is still artificially censored below.
-  censor_time <- admin_end * exp(pmin(eta_id, 0))
-  if (any(!is.finite(censor_time)) || any(censor_time <= 0)) {
-    stop("Artificial censoring time overflowed or underflowed.", call. = FALSE)
+  if (is.null(administrative)) {
+    admin_end <- rep(Inf, length(ids))
+    censor_time <- rep(Inf, length(ids))
+    random_censored <- as.integer(observed_event == 0)
+    administratively_censored <- integer(length(ids))
+    artificial_censored <- integer(length(ids))
+  } else {
+    admin_end <- administrative$admin_end[match(ids, administrative$id)]
+    if (any(observed_time > admin_end)) {
+      stop("Observed follow-up exceeds admin_end.", call. = FALSE)
+    }
+    # An observed failure at admin_end retains its recorded failure status.
+    # Equality with the lower envelope is still artificially censored below.
+    censor_time <- admin_end * exp(pmin(eta_id, 0))
+    if (any(!is.finite(censor_time)) || any(censor_time <= 0)) {
+      stop("Artificial censoring time overflowed or underflowed.",
+           call. = FALSE)
+    }
+    random_censored <- as.integer(observed_event == 0 & observed_time < admin_end)
+    administratively_censored <-
+      as.integer(observed_event == 0 & observed_time >= admin_end)
+    artificial_censored <- as.integer(transformed$U_psi[
+      match(as.character(ids), transformed$id)
+    ] >= censor_time)
   }
   U <- transformed$U_psi[match(as.character(ids), transformed$id)]
   if (anyNA(U)) stop("Transformed outcomes could not be aligned by id.", call. = FALSE)
@@ -108,9 +139,7 @@
              eta = eta_id, artificial_censor_time = censor_time,
              transformed_observed_time = U,
              pseudo_time, pseudo_event,
-             random_censored = as.integer(observed_event == 0 & observed_time < admin_end),
-             administratively_censored = as.integer(observed_event == 0 & observed_time >= admin_end),
-             artificial_censored = as.integer(U >= censor_time),
+             random_censored, administratively_censored, artificial_censored,
              row.names = NULL)
 
   interval_scale <- exp(eta * history[[treatment_column]])
@@ -124,10 +153,9 @@
   transformed_history$random_censor <- 0L
   transformed_history$administrative_censor <- 0L
   last_row <- vapply(index, function(rows) utils::tail(rows, 1L), integer(1))
-  transformed_history$random_censor[last_row] <-
-    as.integer(observed_event == 0 & observed_time < admin_end)
+  transformed_history$random_censor[last_row] <- random_censored
   transformed_history$administrative_censor[last_row] <-
-    as.integer(observed_event == 0 & observed_time >= admin_end)
+    administratively_censored
   attr(result, "transformed_history") <- transformed_history
   result
 }
@@ -481,28 +509,31 @@
 
 #' Create artificial-censoring outcomes from an SFTM fit
 #'
-#' Applies the fitted SFTM time transformation and the administrative-censoring
-#' lower-envelope rule used for absorbing treatment initiation. This workflow
-#' currently requires the fitted effect value to be constant within each
-#' person's observed history and administrative follow-up ends for all
-#' subjects. Early random loss is retained as its own censoring endpoint and
-#' can be adjusted by a full-history model in [untreated_survival()].
+#' Applies the fitted SFTM time transformation and, when supplied, the
+#' administrative-censoring lower-envelope rule used for absorbing treatment
+#' initiation. The fitted effect value must be constant within each person's
+#' observed history. Administrative follow-up ends are optional. Random loss
+#' remains a separate censoring endpoint and can be adjusted by a full-history
+#' model in [untreated_survival()].
 #'
 #' @param history A `build_tvh()` history used with [sftm()].
 #' @param sftm_fit A numerically converged [sftm()] result.
-#' @param administrative A data frame with one row per subject and columns
-#'   `id` and `admin_end`, the administrative follow-up end.
+#' @param administrative Optional data frame with one row per subject and
+#'   `id` and finite positive `admin_end` columns. Use `NULL` when no
+#'   administrative follow-up cutoff is part of the study design.
 #' @return One row per subject with pseudo-time, pseudo-event, random-censoring,
 #'   and artificial-censoring fields. The `transformed_history` attribute
 #'   contains the interval-level transformed history used by
-#'   [untreated_survival()].
+#'   [untreated_survival()]. When `administrative = NULL`, `admin_end` and
+#'   `artificial_censor_time` are `Inf`, and no administrative artificial
+#'   censoring is applied.
 #' @seealso [untreated_survival()], [rmst_benefit()]
 #' @examples
 #' \dontrun{
-#' pseudo <- artificial_censor(history, sftm_fit, administrative)
+#' pseudo <- artificial_censor(history, sftm_fit, administrative = NULL)
 #' }
 #' @export
-artificial_censor <- function(history, sftm_fit, administrative) {
+artificial_censor <- function(history, sftm_fit, administrative = NULL) {
   .check_sftm_fit(sftm_fit)
   design <- .sftm_newdata_design(
     sftm_fit$effect_terms, sftm_fit$effect_xlevels,
@@ -539,6 +570,9 @@ artificial_censor <- function(history, sftm_fit, administrative) {
 #'   random loss, such as
 #'   `survival::Surv(tstart, tstop, random_censor) ~ x + treatment`. It must
 #'   model random censoring only; administrative censoring is not an event.
+#'   It may be `NULL` when no random loss occurs, but is required when `pseudo`
+#'   contains any random-censored subjects. It is independent of whether
+#'   `artificial_censor()` was given administrative ends.
 #' @param landmark Original follow-up time for the transformed-time landmark
 #'   Cox model.
 #' @param subject_weights Optional positive finite weights named by subject ID.
